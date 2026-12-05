@@ -7823,43 +7823,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (this.state.activeTool.type === "lasso") {
-      const hitSelectedElement =
-        pointerDownState.hit.element &&
-        this.selection.isASelectedElement(pointerDownState.hit.element);
-      const shouldForceLassoReselect =
-        event.altKey &&
-        event[KEYS.CTRL_OR_CMD] &&
-        !pointerDownState.resize.handleType;
-      const shouldStartLassoSelection =
-        shouldForceLassoReselect ||
-        (!pointerDownState.hit.hasHitCommonBoundingBoxOfSelectedElements &&
-          !pointerDownState.resize.handleType &&
-          !hitSelectedElement);
-
-      if (shouldStartLassoSelection) {
-        if (!this.lassoTrail.hasCurrentTrail) {
-          this.lassoTrail.startPath(
-            pointerDownState.origin.x,
-            pointerDownState.origin.y,
-            event.shiftKey,
-          );
-        }
-
-        // block dragging after lasso selection on PCs until the next pointer down
-        // (on mobile or tablet, we want to allow user to drag immediately)
-        pointerDownState.drag.blockDragging =
-          this.editorInterface.formFactor === "desktop";
-      }
-
-      // only for mobile or tablet, if we hit an element, select it immediately like normal selection
-      if (
-        this.editorInterface.formFactor !== "desktop" &&
-        pointerDownState.hit.element &&
-        !hitSelectedElement
-      ) {
-        this.selection.add(pointerDownState.hit.element);
-        pointerDownState.hit.wasAddedToSelection = true;
-      }
+      this.handleLassoSelectionOnPointerDown(event, pointerDownState);
     } else if (this.state.activeTool.type === "text") {
       this.textTool.handlePointerDown(event, pointerDownState);
     } else if (
@@ -8269,6 +8233,49 @@ class App extends React.Component<AppProps, AppState> {
     this.ownerWindow.addEventListener(EVENT.POINTER_UP, onPointerUp);
     return true;
   }
+
+  private handleLassoSelectionOnPointerDown = (
+    event: React.PointerEvent<HTMLElement>,
+    pointerDownState: PointerDownState,
+  ) => {
+    const hitSelectedElement =
+      pointerDownState.hit.element &&
+      this.selection.isASelectedElement(pointerDownState.hit.element);
+    const shouldForceLassoReselect =
+      event.altKey &&
+      event[KEYS.CTRL_OR_CMD] &&
+      !pointerDownState.resize.handleType;
+    const shouldStartLassoSelection =
+      shouldForceLassoReselect ||
+      (!pointerDownState.hit.hasHitCommonBoundingBoxOfSelectedElements &&
+        !pointerDownState.resize.handleType &&
+        !hitSelectedElement);
+
+    if (shouldStartLassoSelection) {
+      if (!this.lassoTrail.hasCurrentTrail) {
+        this.lassoTrail.startPath(
+          pointerDownState.origin.x,
+          pointerDownState.origin.y,
+          event.shiftKey,
+        );
+      }
+
+      // block dragging after lasso selection on PCs until the next pointer down
+      // (on mobile or tablet, we want to allow user to drag immediately)
+      pointerDownState.drag.blockDragging =
+        this.editorInterface.formFactor === "desktop";
+    }
+
+    // only for mobile or tablet, if we hit an element, select it immediately like normal selection
+    if (
+      this.editorInterface.formFactor !== "desktop" &&
+      pointerDownState.hit.element &&
+      !hitSelectedElement
+    ) {
+      this.selection.add(pointerDownState.hit.element);
+      pointerDownState.hit.wasAddedToSelection = true;
+    }
+  };
 
   private handleFreeDrawElementOnPointerDown = (
     event: React.PointerEvent<HTMLElement>,
