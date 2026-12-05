@@ -13,6 +13,46 @@ import type {
 import { AppStateDelta, Delta, ElementsDelta } from "../src/delta";
 import { mutateElement, newElementWith } from "../src/mutateElement";
 
+describe("Delta key ordering", () => {
+  const expectedKeys = ["_", "a", "A", "ä", "e", "é", "z"];
+
+  const before = {
+    z: 0,
+    ä: 0,
+    a: 0,
+    é: 0,
+    e: 0,
+    A: 0,
+    _: 0,
+  };
+
+  const after = {
+    z: 1,
+    ä: 1,
+    a: 1,
+    é: 1,
+    e: 1,
+    A: 1,
+    _: 1,
+  };
+
+  it("sorts left differences using locale comparison", () => {
+    expect(Delta.getLeftDifferences(before, after)).toEqual(expectedKeys);
+  });
+
+  it("sorts right differences using locale comparison", () => {
+    expect(Delta.getRightDifferences(before, after)).toEqual(expectedKeys);
+  });
+
+  it("sorts inner differences using locale comparison", () => {
+    expect(Delta.getInnerDifferences(before, after)).toEqual(expectedKeys);
+  });
+
+  it("sorts all differences using locale comparison", () => {
+    expect(Delta.getDifferences(before, after)).toEqual(expectedKeys);
+  });
+});
+
 describe("ElementsDelta", () => {
   describe("visible changes", () => {
     const apply = (before: SceneElementsMap, after: SceneElementsMap) =>

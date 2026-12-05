@@ -396,7 +396,7 @@ export class Delta<T> {
   ) {
     return Array.from(
       this.distinctKeysIterator("left", object1, object2, skipShallowCompare),
-    ).sort();
+    ).sort((a, b) => a.localeCompare(b));
   }
 
   /**
@@ -409,7 +409,7 @@ export class Delta<T> {
   ) {
     return Array.from(
       this.distinctKeysIterator("right", object1, object2, skipShallowCompare),
-    ).sort();
+    ).sort((a, b) => a.localeCompare(b));
   }
 
   /**
@@ -422,7 +422,7 @@ export class Delta<T> {
   ) {
     return Array.from(
       this.distinctKeysIterator("inner", object1, object2, skipShallowCompare),
-    ).sort();
+    ).sort((a, b) => a.localeCompare(b));
   }
 
   /**
@@ -435,7 +435,7 @@ export class Delta<T> {
   ) {
     return Array.from(
       this.distinctKeysIterator("full", object1, object2, skipShallowCompare),
-    ).sort();
+    ).sort((a, b) => a.localeCompare(b));
   }
 
   /**
