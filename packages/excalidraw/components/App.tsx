@@ -555,14 +555,6 @@ export const useExcalidrawActionManager = () =>
  */
 export const useExcalidrawAPI = () => useContext(ExcalidrawAPIContext);
 
-let didTapTwice: boolean = false;
-let tappedTwiceTimer = 0;
-let firstTapPosition: { x: number; y: number } | null = null;
-let isDraggingScrollBar: boolean = false;
-let currentScrollBars: ScrollBars = { horizontal: null, vertical: null };
-let touchTimeout = 0;
-let invalidateContextMenu = false;
-
 /**
  * Map of youtube embed video states
  */
@@ -578,13 +570,6 @@ const GOOGLE_DRIVE_AUTOPLAYED = new WeakSet<HTMLIFrameElement>();
 
 const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
 
-const gesture: Gesture = {
-  pointers: new Map(),
-  lastCenter: null,
-  initialDistance: null,
-  initialScale: null,
-};
-
 class App extends React.Component<AppProps, AppState> {
   canvas: AppClassProperties["canvas"];
   interactiveCanvas: AppClassProperties["interactiveCanvas"] = null;
@@ -599,6 +584,19 @@ class App extends React.Component<AppProps, AppState> {
 
   private excalidrawContainerRef = React.createRef<HTMLDivElement>();
   private zenModeTransitionTimer = 0;
+  private didTapTwice: boolean = false;
+  private tappedTwiceTimer = 0;
+  private firstTapPosition: { x: number; y: number } | null = null;
+  private isDraggingScrollBar: boolean = false;
+  private currentScrollBars: ScrollBars = { horizontal: null, vertical: null };
+  private touchTimeout = 0;
+  private invalidateContextMenu = false;
+  private gesture: Gesture = {
+    pointers: new Map(),
+    lastCenter: null,
+    initialDistance: null,
+    initialScale: null,
+  };
 
   public get ownerDocument(): Document {
     return (
@@ -679,15 +677,15 @@ class App extends React.Component<AppProps, AppState> {
 
   public bucketFill: AppBucketFill = new AppBucketFill(this);
   public duplicate: AppDuplicate = new AppDuplicate(this, {
-    getPointerCount: () => gesture.pointers.size,
+    getPointerCount: () => this.gesture.pointers.size,
   });
   public toolDrag: AppToolDrag = new AppToolDrag(this);
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
   public arrowText: AppArrowText = new AppArrowText(this);
   public pan: AppPan = new AppPan(this, {
-    getPointerCount: () => gesture.pointers.size,
-    isDraggingScrollBar: () => isDraggingScrollBar,
+    getPointerCount: () => this.gesture.pointers.size,
+    isDraggingScrollBar: () => this.isDraggingScrollBar,
   });
   public textTool: AppTextTool = new AppTextTool(this);
   public clipboard: AppClipboard = new AppClipboard(this, {
@@ -700,7 +698,8 @@ class App extends React.Component<AppProps, AppState> {
   public viewport: AppViewport = new AppViewport(this, {
     getContainer: () => this.excalidrawContainerRef.current,
     getStylesPanelMode: () => this.stylesPanelMode,
-    isGestureActive: () => gesture.pointers.size >= 2 || this.pan.isActive(),
+    isGestureActive: () =>
+      this.gesture.pointers.size >= 2 || this.pan.isActive(),
   });
   public wheel: AppWheel = new AppWheel(this);
   public selection: AppSelection = new AppSelection(this);
@@ -1603,7 +1602,7 @@ class App extends React.Component<AppProps, AppState> {
       hitElement &&
       this.lastPointerUpEvent.timeStamp - this.lastPointerDownEvent.timeStamp <=
         300 &&
-      gesture.pointers.size < 2 &&
+      this.gesture.pointers.size < 2 &&
       isIframeLikeElement(hitElement) &&
       this.isIframeLikeInteractive(hitElement) &&
       (this.state.viewModeEnabled ||
@@ -3313,17 +3312,17 @@ class App extends React.Component<AppProps, AppState> {
 
     this.pan.setSpaceHeld(false);
     this.modifiers.reset();
-    isDraggingScrollBar = false;
+    this.isDraggingScrollBar = false;
     this.host.setPointerUp(null);
 
-    gesture.pointers.clear();
-    gesture.lastCenter = null;
-    gesture.initialDistance = null;
-    gesture.initialScale = null;
+    this.gesture.pointers.clear();
+    this.gesture.lastCenter = null;
+    this.gesture.initialDistance = null;
+    this.gesture.initialScale = null;
 
-    clearTimeout(tappedTwiceTimer);
-    tappedTwiceTimer = 0;
-    App.resetTapTwice();
+    clearTimeout(this.tappedTwiceTimer);
+    this.tappedTwiceTimer = 0;
+    this.resetTapTwice();
     this.resetContextMenuTimer();
 
     this.clipboard.clearPlainPaste();
@@ -3961,10 +3960,10 @@ class App extends React.Component<AppProps, AppState> {
     this.editorLifecycleEvents.clear();
     ShapeCache.destroy();
     SnapCache.destroy();
-    clearTimeout(touchTimeout);
+    clearTimeout(this.touchTimeout);
     isSomeElementSelected.clearCache();
     selectGroupsForSelectedElements.clearCache();
-    touchTimeout = 0;
+    this.touchTimeout = 0;
     this.ownerDocument.documentElement.style.overscrollBehaviorX = "";
   }
 
@@ -4515,7 +4514,7 @@ class App extends React.Component<AppProps, AppState> {
     scrollBars,
   }: RenderInteractiveSceneCallback) => {
     if (scrollBars) {
-      currentScrollBars = scrollBars;
+      this.currentScrollBars = scrollBars;
     }
 
     this.scheduleImageRefresh();
@@ -4531,10 +4530,10 @@ class App extends React.Component<AppProps, AppState> {
     });
   }, SCROLL_TIMEOUT);
 
-  private static resetTapTwice() {
-    didTapTwice = false;
-    firstTapPosition = null;
-  }
+  private resetTapTwice = () => {
+    this.didTapTwice = false;
+    this.firstTapPosition = null;
+  };
 
   private onTouchStart = (event: TouchEvent) => {
     if (!this.isInteractionEnabled()) {
@@ -4546,18 +4545,18 @@ class App extends React.Component<AppProps, AppState> {
       event.preventDefault();
     }
 
-    if (!didTapTwice) {
-      didTapTwice = true;
+    if (!this.didTapTwice) {
+      this.didTapTwice = true;
 
       if (event.touches.length === 1) {
-        firstTapPosition = {
+        this.firstTapPosition = {
           x: event.touches[0].clientX,
           y: event.touches[0].clientY,
         };
       }
-      clearTimeout(tappedTwiceTimer);
-      tappedTwiceTimer = this.ownerWindow.setTimeout(
-        App.resetTapTwice,
+      clearTimeout(this.tappedTwiceTimer);
+      this.tappedTwiceTimer = this.ownerWindow.setTimeout(
+        this.resetTapTwice,
         TAP_TWICE_TIMEOUT,
       );
       return;
@@ -4565,11 +4564,15 @@ class App extends React.Component<AppProps, AppState> {
 
     // insert text only if we tapped twice with a single finger at approximately the same position
     // event.touches.length === 1 will also prevent inserting text when user's zooming
-    if (didTapTwice && event.touches.length === 1 && firstTapPosition) {
+    if (
+      this.didTapTwice &&
+      event.touches.length === 1 &&
+      this.firstTapPosition
+    ) {
       const touch = event.touches[0];
       const distance = pointDistance(
         pointFrom(touch.clientX, touch.clientY),
-        pointFrom(firstTapPosition.x, firstTapPosition.y),
+        pointFrom(this.firstTapPosition.x, this.firstTapPosition.y),
       );
 
       // only create text if the second tap is within the threshold of the first tap
@@ -4589,8 +4592,8 @@ class App extends React.Component<AppProps, AppState> {
           shiftKey: false,
         });
       }
-      didTapTwice = false;
-      clearTimeout(tappedTwiceTimer);
+      this.didTapTwice = false;
+      clearTimeout(this.tappedTwiceTimer);
     }
 
     if (event.touches.length === 2) {
@@ -4615,7 +4618,7 @@ class App extends React.Component<AppProps, AppState> {
         ),
       });
     } else {
-      gesture.pointers.clear();
+      this.gesture.pointers.clear();
     }
   };
 
@@ -4741,7 +4744,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   removePointer = (event: React.PointerEvent<HTMLElement> | PointerEvent) => {
-    if (touchTimeout) {
+    if (this.touchTimeout) {
       this.resetContextMenuTimer();
     }
 
@@ -4757,15 +4760,15 @@ class App extends React.Component<AppProps, AppState> {
       this.textTool.cancel();
     }
 
-    const wasMultiTouchGesture = gesture.pointers.size >= 2;
-    gesture.pointers.delete(event.pointerId);
+    const wasMultiTouchGesture = this.gesture.pointers.size >= 2;
+    this.gesture.pointers.delete(event.pointerId);
 
     // the multi-touch viewport gesture just disengaged: release the
     // rubberband that was withheld while it was active
     // (see `snapBackToScrollConstraints`)
     if (
       wasMultiTouchGesture &&
-      gesture.pointers.size < 2 &&
+      this.gesture.pointers.size < 2 &&
       this.state.scrollConstraints
     ) {
       this.viewport.releaseOverscroll();
@@ -5535,7 +5538,7 @@ class App extends React.Component<AppProps, AppState> {
         }
       }
 
-      if (event.key === KEYS.SPACE && gesture.pointers.size === 0) {
+      if (event.key === KEYS.SPACE && this.gesture.pointers.size === 0) {
         this.pan.setSpaceHeld(true);
         this.cursor.set(CURSOR_TYPE.GRAB);
         event.preventDefault();
@@ -5894,7 +5897,7 @@ class App extends React.Component<AppProps, AppState> {
     // we don't want to deselect when using trackpad, and multi-point gestures
     // only work on touch screens, so checking for >= pointers means we're on a
     // touchscreen
-    return gesture.pointers.size >= 2;
+    return this.gesture.pointers.size >= 2;
   };
 
   public getName = () => {
@@ -5920,7 +5923,7 @@ class App extends React.Component<AppProps, AppState> {
         activeEmbeddable: null,
       });
     }
-    gesture.initialScale = this.state.zoom.value;
+    this.gesture.initialScale = this.state.zoom.value;
   });
 
   // fires only on Safari
@@ -5943,7 +5946,7 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    const initialScale = gesture.initialScale;
+    const initialScale = this.gesture.initialScale;
     if (initialScale) {
       this.viewport.translate(
         (state) => ({
@@ -5980,7 +5983,7 @@ class App extends React.Component<AppProps, AppState> {
         ),
       });
     }
-    gesture.initialScale = null;
+    this.gesture.initialScale = null;
   });
 
   // NOTE: Hot path for hit testing, so avoid unnecessary computations
@@ -6891,7 +6894,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     const isPointerOverScrollBars = isOverScrollBars(
-      currentScrollBars,
+      this.currentScrollBars,
       event.clientX - this.state.offsetLeft,
       event.clientY - this.state.offsetTop,
     );
@@ -7392,7 +7395,7 @@ class App extends React.Component<AppProps, AppState> {
     if (!this.isInteractionEnabled()) {
       return;
     }
-    invalidateContextMenu = true;
+    this.invalidateContextMenu = true;
   };
 
   /**
@@ -7777,7 +7780,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     // don't select while panning
-    if (gesture.pointers.size > 1) {
+    if (this.gesture.pointers.size > 1) {
       return;
     }
 
@@ -7989,19 +7992,19 @@ class App extends React.Component<AppProps, AppState> {
   ): void => {
     // deal with opening context menu on touch devices
     if (event.pointerType === "touch") {
-      invalidateContextMenu = false;
+      this.invalidateContextMenu = false;
 
-      if (touchTimeout) {
+      if (this.touchTimeout) {
         // If there's already a touchTimeout, this means that there's another
         // touch down and we are doing another touch, so we shouldn't open the
         // context menu.
-        invalidateContextMenu = true;
+        this.invalidateContextMenu = true;
       } else {
         // open the context menu with the first touch's clientX and clientY
         // if the touch is not moving
-        touchTimeout = this.ownerWindow.setTimeout(() => {
-          touchTimeout = 0;
-          if (!invalidateContextMenu) {
+        this.touchTimeout = this.ownerWindow.setTimeout(() => {
+          this.touchTimeout = 0;
+          if (!this.invalidateContextMenu) {
             this.handleCanvasContextMenu(event);
           }
         }, TOUCH_CTX_MENU_TIMEOUT);
@@ -8010,9 +8013,9 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private resetContextMenuTimer = () => {
-    clearTimeout(touchTimeout);
-    touchTimeout = 0;
-    invalidateContextMenu = false;
+    clearTimeout(this.touchTimeout);
+    this.touchTimeout = 0;
+    this.invalidateContextMenu = false;
   };
 
   /**
@@ -8029,16 +8032,16 @@ class App extends React.Component<AppProps, AppState> {
   private updateGestureOnPointerDown(
     event: React.PointerEvent<HTMLElement>,
   ): void {
-    gesture.pointers.set(event.pointerId, {
+    this.gesture.pointers.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
     });
 
-    if (gesture.pointers.size === 2) {
-      gesture.lastCenter = getCenter(gesture.pointers);
-      gesture.initialScale = this.state.zoom.value;
-      gesture.initialDistance = getDistance(
-        Array.from(gesture.pointers.values()),
+    if (this.gesture.pointers.size === 2) {
+      this.gesture.lastCenter = getCenter(this.gesture.pointers);
+      this.gesture.initialScale = this.state.zoom.value;
+      this.gesture.initialDistance = getDistance(
+        Array.from(this.gesture.pointers.values()),
       );
     }
   }
@@ -8050,30 +8053,30 @@ class App extends React.Component<AppProps, AppState> {
   private updateMultiTouchGesture = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
-    if (gesture.pointers.has(event.pointerId)) {
-      gesture.pointers.set(event.pointerId, {
+    if (this.gesture.pointers.has(event.pointerId)) {
+      this.gesture.pointers.set(event.pointerId, {
         x: event.clientX,
         y: event.clientY,
       });
     }
 
-    const initialScale = gesture.initialScale;
+    const initialScale = this.gesture.initialScale;
     if (
-      gesture.pointers.size === 2 &&
-      gesture.lastCenter &&
+      this.gesture.pointers.size === 2 &&
+      this.gesture.lastCenter &&
       initialScale &&
-      gesture.initialDistance
+      this.gesture.initialDistance
     ) {
-      const center = getCenter(gesture.pointers);
-      const deltaX = center.x - gesture.lastCenter.x;
-      const deltaY = center.y - gesture.lastCenter.y;
-      gesture.lastCenter = center;
+      const center = getCenter(this.gesture.pointers);
+      const deltaX = center.x - this.gesture.lastCenter.x;
+      const deltaY = center.y - this.gesture.lastCenter.y;
+      this.gesture.lastCenter = center;
 
-      const distance = getDistance(Array.from(gesture.pointers.values()));
+      const distance = getDistance(Array.from(this.gesture.pointers.values()));
       const scaleFactor =
         this.state.activeTool.type === "freedraw" && this.state.penMode
           ? 1
-          : distance / gesture.initialDistance;
+          : distance / this.gesture.initialDistance;
 
       const nextZoom = scaleFactor
         ? getNormalizedZoom(initialScale * scaleFactor)
@@ -8112,9 +8115,9 @@ class App extends React.Component<AppProps, AppState> {
         this.resetShouldCacheIgnoreZoomDebounced();
       }
     } else {
-      gesture.lastCenter =
-        gesture.initialDistance =
-        gesture.initialScale =
+      this.gesture.lastCenter =
+        this.gesture.initialDistance =
+        this.gesture.initialScale =
           null;
     }
   };
@@ -8140,7 +8143,7 @@ class App extends React.Component<AppProps, AppState> {
         ),
       ),
       scrollbars: isOverScrollBars(
-        currentScrollBars,
+        this.currentScrollBars,
         event.clientX - this.state.offsetLeft,
         event.clientY - this.state.offsetTop,
       ),
@@ -8203,7 +8206,7 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       return false;
     }
-    isDraggingScrollBar = true;
+    this.isDraggingScrollBar = true;
     pointerDownState.lastCoords.x = event.clientX;
     pointerDownState.lastCoords.y = event.clientY;
     const onPointerMove = withBatchedUpdatesThrottled((event: PointerEvent) => {
@@ -8216,7 +8219,7 @@ class App extends React.Component<AppProps, AppState> {
     }, this.ownerWindow);
     const onPointerUp = withBatchedUpdates(() => {
       this.host.setPointerUp(null);
-      isDraggingScrollBar = false;
+      this.isDraggingScrollBar = false;
       this.cursor.applyForTool();
       this.setState({
         cursorButton: "up",
@@ -9435,7 +9438,7 @@ class App extends React.Component<AppProps, AppState> {
       this.viewport.translate({
         scrollX:
           this.state.scrollX -
-          (dx * (currentScrollBars.horizontal?.deltaMultiplier || 1)) /
+          (dx * (this.currentScrollBars.horizontal?.deltaMultiplier || 1)) /
             this.state.zoom.value,
       });
       pointerDownState.lastCoords.x = x;
@@ -9448,7 +9451,7 @@ class App extends React.Component<AppProps, AppState> {
       this.viewport.translate({
         scrollY:
           this.state.scrollY -
-          (dy * (currentScrollBars.vertical?.deltaMultiplier || 1)) /
+          (dy * (this.currentScrollBars.vertical?.deltaMultiplier || 1)) /
             this.state.zoom.value,
       });
       pointerDownState.lastCoords.y = y;
@@ -11371,7 +11374,7 @@ class App extends React.Component<AppProps, AppState> {
     this.props.onPointerUpdate?.({
       pointer,
       button,
-      pointersMap: gesture.pointers,
+      pointersMap: this.gesture.pointers,
     });
   };
 
